@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoDefaultLaunchSettingsFile>True</NoDefaultLaunchSettingsFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <EmbeddedResource Include="Data/schema.sql" />
+    <EmbeddedResource Include="Data/migration-2.sql" />
+    <EmbeddedResource Include="Data/migration-3.sql" />
+    <EmbeddedResource Include="Data/migration-4.sql" />
+    <EmbeddedResource Include="Data/migration-5.sql" />
+    <EmbeddedResource Include="Data/migration-6.sql" />
+  </ItemGroup>
+
+</Project>

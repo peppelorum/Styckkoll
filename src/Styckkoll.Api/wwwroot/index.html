@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Styckkoll</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span><strong>Styckkoll</strong><small>Styckkostnad och prisbevakning ovanpå Accounted</small></span></a>
+      <div class="sync-actions"><span id="last-sync"></span><button id="sync" class="primary" type="button">Synka</button></div>
+    </div>
+  </header>
+  <div class="shell">
+    <nav aria-label="Huvudmeny">
+      <button type="button" data-tab="start" aria-current="page">Start</button>
+      <button type="button" data-tab="match">Att koppla <span id="unmatched-count"></span></button>
+      <button type="button" data-tab="prices">Prisändringar</button>
+      <button type="button" data-tab="products">Produkter</button>
+      <button type="button" data-tab="stock">Lager</button>
+      <button type="button" data-tab="settings">Inställningar</button>
+    </nav>
+    <main id="main" tabindex="-1" aria-busy="true">
+      <p>Hämtar uppgifter …</p>
+    </main>
+  </div>
+  <div id="demo-label" hidden>DEMOLÄGE · Fiktiva data</div>
+  <div id="message" role="status" aria-live="polite"></div>
+</body>
+</html>

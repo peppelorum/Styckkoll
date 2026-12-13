@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Styckkoll</title>
+<meta name="claude:search" content="Styckkoll är ett verktyg för småtillverkare som räknar materialkostnad per produkt ur leverantörsfakturor. Man kopplar fakturarader till artiklar, följer prishöjningar i kronor per produkt, ser FIFU-lager och marginal, och markerar byggda enheter. Ser ut som en stram kontrollpanel i grafit, papper och ockra med flikar och tabeller. Liknar en BOM-kalkyl eller lagerapp kopplad till bokföringen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#16171a);--ink:light-dark(#1f2124,#ece8df);--soft:light-dark(#5d5f63,#a9a59c);--panel:light-dark(#ffffff,#1f2125);--line:light-dark(#dcd6ca,#33353a);--graf:#24262a;--ock:#c9962b;--ockt:light-dark(#f3e6c8,#3a3020);--red:light-dark(#b3261e,#ff8a80);--redt:light-dark(#fbe1de,#3d1f1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ock);border-color:var(--ock);color:#1f2124;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ock);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--soft);padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right}td.n,th.n,.nb{white-space:nowrap}td.n .small{white-space:normal;display:inline-block;max-width:15em}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.t-red{background:var(--redt);color:var(--red);font-weight:600}.t-grey{background:var(--line);color:var(--soft)}.t-ock{background:var(--ockt)}
+.muted{color:var(--soft)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--graf);color:#f4f1ea}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:16px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand svg{flex:none}
+.brand h1{font-size:24px}
+.brand p{margin:0;font-size:13px;color:#cfc9bd}
+.sync{display:flex;align-items:center;gap:12px;font-size:13px;color:#cfc9bd}
+nav{background:var(--graf);border-top:1px solid #3a3c41}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#cfc9bd;text-decoration:none;padding:12px 14px;border-bottom:3px solid transparent;font-weight:500}
+nav a[aria-current=page]{color:#fff;border-color:var(--ock)}
+nav a b{background:var(--ock);color:#1f2124;border-radius:999px;font-size:12px;padding:0 7px;margin-left:6px}
+</style>
+<header><div class="wrap">
+ <div class="brand">
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 30 L30 4 L30 30 Z" fill="#c9962b"/></svg>
+  <div><h1>Styckkoll</h1><p>Styckkostnad och prisbevakning ovanpå Accounted</p></div>
+ </div>
+ <div class="sync"><span id="lastSync"></span><button class="pri" id="syncBtn">Synka</button></div>
+</div></header>
+<nav aria-label="Flikar"><div class="wrap" id="tabs">
+ <a href="#start">Start</a><a href="#koppla">Att koppla<b id="unmCount"></b></a><a href="#priser">Prisändringar</a><a href="#produkter">Produkter</a><a href="#lager">Lager</a><a href="#installningar">Inställningar</a>
+</div></nav>
+
+<style>
+main{padding-block:28px 64px}
+.view{display:none}.view.on{display:block}
+.note{font-size:13px;color:var(--soft);margin:0 0 18px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:stretch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{background:var(--graf);color:#f4f1ea;border-radius:14px;padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;gap:18px}
+.big h2{font-size:clamp(28px,3.6vw,44px)}
+.big h2 em{font-style:normal;color:var(--ock)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:auto}
+.figs div{border-top:1px solid #4a4c51;padding-top:10px}
+.figs span{display:block;font-size:13px;color:#cfc9bd}
+.figs strong{font-family:Unbounded,sans-serif;font-size:clamp(18px,2vw,24px);font-weight:500}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px)}
+.panel h3{font-size:18px;margin-bottom:14px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:18px;background:var(--ock);border-radius:3px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.row2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;margin-top:28px}
+@media(max-width:820px){.row2{grid-template-columns:minmax(0,1fr)}}
+.cta{display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+.cta strong{font-family:Unbounded,sans-serif;font-size:44px;font-weight:500;color:var(--ock)}
+</style>
+<main class="wrap">
+<p class="note">Exempeldata: påhittade fakturor, priser och försäljning för att visa hur verktyget fungerar.</p>
+
+<section class="view" id="v-start">
+ <div class="hero">
+  <div class="big" id="heroBig"></div>
+  <div class="panel"><h3 id="barsTitle">Vart pengarna går</h3><div class="bars" id="bars"></div></div>
+ </div>
+ <div class="row2">
+  <div class="panel"><h3>Största prisändringarna</h3><div class="scroll" id="topPrices"></div></div>
+  <div class="panel cta"><div><h3>Att koppla</h3><p class="muted" id="unmText"></p></div><strong id="unmBig"></strong><a href="#koppla"><button>Koppla rader</button></a></div>
+ </div>
+</section>
+
+<style>
+.grp{margin-bottom:28px}
+.grp h3{font-size:16px;margin-bottom:10px}
+.item{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+@media(max-width:700px){.item{grid-template-columns:minmax(0,1fr)}}
+.item form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.item label{display:flex;flex-direction:column;font-size:13px;color:var(--soft);gap:2px}
+.item .nw{display:none;gap:8px}.item .nw.on{display:flex}
+</style>
+<section class="view" id="v-koppla">
+ <h2 style="font-size:32px;margin-bottom:8px">Att koppla</h2>
+ <p class="muted" style="margin-top:0">Koppla varje radtext till en artikel en gång. Nästa faktura med samma text kopplas automatiskt.</p>
+ <div id="unmList"></div>
+</section>
+
+<section class="view" id="v-priser">
+ <h2 style="font-size:32px;margin-bottom:8px">Prisändringar</h2>
+ <p class="muted" style="margin-top:0" id="priceLead"></p>
+ <div class="panel scroll" id="priceTable"></div>
+</section>
+
+<style>
+.prod{display:grid;gap:28px}
+.pfig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+@media(max-width:700px){.pfig{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pfig div{border-top:2px solid var(--ink);padding-top:8px}
+.pfig span{display:block;font-size:13px;color:var(--soft)}
+.pfig strong{font-family:Unbounded,sans-serif;font-size:22px;font-weight:500}
+.pfig .acc{border-color:var(--ock)}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.build{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:18px}
+.build label{display:flex;flex-direction:column;font-size:13px;color:var(--soft);gap:2px}
+td input{width:4.8em;min-height:38px}
+</style>
+<section class="view" id="v-produkter"><div class="prod" id="prodList"></div></section>
+
+<section class="view" id="v-lager">
+ <h2 style="font-size:32px;margin-bottom:8px">Lager</h2>
+ <p class="muted" style="margin-top:0" id="stockLead"></p>
+ <div class="panel scroll" id="stockTable"></div>
+</section>
+
+<style>
+.set{display:grid;gap:18px;max-width:640px}
+.set label{display:flex;flex-direction:column;gap:4px;font-weight:500}
+.set label span{font-weight:400;font-size:13px;color:var(--soft)}
+</style>
+<section class="view" id="v-installningar">
+ <h2 style="font-size:32px;margin-bottom:18px">Inställningar</h2>
+ <div class="panel set">
+  <label for="sKr">Larmgräns, kronor per produkt<span>En prisändring larmar om den ändrar materialkostnaden med minst så här mycket per produkt.</span><input id="sKr" type="number" min="0" step="1"></label>
+  <label for="sPct">Larmgräns, andel av täckningsbidraget (%)<span>Eller om den äter minst så här stor del av täckningsbidraget.</span><input id="sPct" type="number" min="0" step="0.1"></label>
+  <label for="sMode">När förbrukas lagret för Hoberget?<span>Med "båda" drar byggda batcher lagret, och försäljning drar bara det som överstiger det byggda.</span>
+   <select id="sMode"><option value="both">Båda: byggd batch och betald order</option><option value="build">Bara när jag markerar byggd</option><option value="paid_order">Bara vid betald order</option></select></label>
+  <p class="small muted" style="margin:0">Anslutning till Accounted (API-nyckel och company id) görs i serverns .env-fil och visas aldrig i webbläsaren.</p>
+  <div><button id="resetBtn">Återställ exempeldata</button></div>
+ </div>
+</section>
+</main>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--graf);color:#f4f1ea;padding:12px 18px;border-radius:10px;box-shadow:0 6px 24px #0004;display:none;max-width:calc(100vw - 32px)}
+#toast.on{display:block}
+</style>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const SUP={sc:'Scandcut',ah:'Ahlsell',bb:'Byggplast & Båtprylar',pl:'Profillagret',am:'Amazon.se',ju:'Jula'};
+const SEED={
+ articles:[[1,'KPN-002 hållare','st'],[2,'KPN-003 knäplåt','st'],[3,'Långsida durkplåt','st'],[4,'Kortsida durkplåt','st'],[5,'Lock durkplåt','st'],[6,'Botten durkplåt','st'],[7,'Popnit AlMg 4,0','st'],[8,'Insexskruv M10×30 A4','st'],[9,'Låsmutter M10 A4','st'],[10,'Bricka M10 A4','st'],[11,'Excenterlås AISI 316','st'],[12,'P-list EPDM Ø15','m'],[13,'Positionsljus amber','st'],[14,'Positionsljus röd','st']].map(([id,name,unit])=>({id,name,unit,stocked:1})),
+ aliases:[['sc','KPN-002',1,1],['sc','KPN-003',2,1],['sc','Långsida',3,1],['sc','Kortsida',4,1],['sc','Lock durkplåt',5,1],['sc','Botten',6,1],['ah','Popnit AlMg 4,0',7,500],['ah','Insexskruv M10',8,1],['ah','Låsmutter M10',9,1],['ah','Bricka M10',10,1],['bb','Excenterlås',11,1],['pl','P-list EPDM',12,1],['am','positionsljus amber',13,10],['am','positionsljus röd',14,10]].map(([s,p,a,f])=>({s,p,a,f})),
+ invoices:[
+  {id:'SC-10412',s:'sc',date:'2026-09-14',lines:[['KPN-002 Hållare 5 mm EN AW-5754',5,'st',1250],['KPN-003 Knäplåt 8 mm EN AW-6082',10,'st',420],['Långsida durkplåt 2,5 mm',10,'st',980],['Kortsida durkplåt 2,5 mm',10,'st',410],['Lock durkplåt 2,5 mm',5,'st',1150],['Botten durkplåt 2,5 mm',5,'st',760],['Frakt',1,'st',650]]},
+  {id:'AH-55120',s:'ah',date:'2026-09-20',lines:[['Popnit AlMg 4,0×10 tät förp 500',2,'förp',310],['Insexskruv M10×30 A4',50,'st',9.8],['Låsmutter M10 A4 nyloc',50,'st',4.2],['Bricka M10 A4',100,'st',1.1],['Frakt',1,'st',149]]},
+  {id:'PL-7781',s:'pl',date:'2026-09-25',lines:[['P-list EPDM Ø15 70 Shore A',50,'m',38]]},
+  {id:'BB-2231',s:'bb',date:'2026-10-02',lines:[['Excenterlås 1852 AISI 316',10,'st',189],['Frakt',1,'st',99]]},
+  {id:'AM-3301',s:'am',date:'2026-10-05',lines:[['Gebildet LED positionsljus amber 10-pack',2,'pack',219],['Gebildet LED positionsljus röd 10-pack',1,'pack',219]]},
+  {id:'JU-901',s:'ju',date:'2026-11-03',lines:[['Spännband 25 mm gul',4,'st',79]]},
+  {id:'SC-10988',s:'sc',date:'2026-11-18',lines:[['KPN-002 Hållare 5 mm EN AW-5754',5,'st',1340],['KPN-003 Knäplåt 8 mm EN AW-6082',10,'st',420],['Långsida durkplåt 2,5 mm',10,'st',1020],['Kortsida durkplåt 2,5 mm',10,'st',425],['Lock durkplåt 2,5 mm',5,'st',1190],['Botten durkplåt 2,5 mm',5,'st',790],['Täckplåt 2 mm EN AW-5754',10,'st',85],['Frakt',1,'st',650]]},
+  {id:'AH-58841',s:'ah',date:'2026-11-28',lines:[['Popnit AlMg 4,0×10 tät förp 500',2,'förp',355],['Insexskruv M10×30 A4',50,'st',10.4],['Borrsats HSS 1–10 mm',1,'st',389],['Frakt',1,'st',149]]}
+ ],
+ pending:[{id:'BB-2410',s:'bb',date:'2026-12-12',lines:[['Excenterlås 1852 AISI 316',10,'st',214],['Frakt',1,'st',99]]}],
+ products:[{id:1,name:'Hoberget',price:11920,mode:'both',recipes:[{v:1,from:'2026-09-01',lines:[[1,1,0],[2,2,0],[3,2,0],[4,2,0],[5,1,0],[6,1,0],[7,180,5],[8,8,0],[9,8,0],[10,16,0],[11,2,0],[12,5.2,3],[13,2,0],[14,2,0]]}]}],
+ builds:[{p:1,q:3,date:'2026-10-20'},{p:1,q:2,date:'2026-11-25'}],
+ sales:[{inv:'F-1003',p:1,q:2,date:'2026-11-02',rev:23840},{inv:'F-1007',p:1,q:2,date:'2026-11-30',rev:23840},{inv:'F-1011',p:1,q:1,date:'2026-12-08',rev:11920}],
+ counts:[],
+ settings:{kr:25,pct:1},
+ lastSync:'2026-12-13 08:12'
+};
+const KEY='styckkoll-v1';
+let st;
+const load=()=>{try{const j=localStorage.getItem(KEY);if(j)return JSON.parse(j)}catch(e){}return JSON.parse(JSON.stringify(SEED))};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+st=load();
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kr=(v,d=0)=>v.toLocaleString('sv-SE',{minimumFractionDigits:d,maximumFractionDigits:d})+' kr';
+const num=(v,d=2)=>v.toLocaleString('sv-SE',{minimumFractionDigits:0,maximumFractionDigits:d});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const art=id=>st.articles.find(a=>a.id===id);
+const isFreight=d=>/frakt|leverans|expeditionsavgift/i.test(d);
+const findAlias=(s,d)=>st.aliases.filter(a=>a.s===s&&d.toLowerCase().includes(a.p.toLowerCase())).sort((a,b)=>b.p.length-a.p.length)[0];
+
+function compute(){
+ const lots=[],unm=[];
+ for(const inv of st.invoices){
+  const rows=inv.lines.map(([d,q,u,p])=>{const fr=isFreight(d)&&!findAlias(inv.s,d);const al=fr?null:findAlias(inv.s,d);return {d,q,u,p,tot:q*p,fr,al}});
+  const freight=rows.filter(r=>r.fr).reduce((s,r)=>s+r.tot,0);
+  const base=rows.filter(r=>!r.fr&&!(r.al&&r.al.a===null));
+  const bsum=base.reduce((s,r)=>s+r.tot,0);
+  for(const r of rows){
+   if(r.fr)continue;
+   if(!r.al){unm.push({inv,r});continue}
+   if(r.al.a===null)continue;
+   const share=bsum?freight*r.tot/bsum:0,qty=r.q*r.al.f;
+   lots.push({a:r.al.a,date:inv.date,s:inv.s,inv:inv.id,qty,rem:qty,price:r.p/r.al.f,unit:(r.tot+share)/qty,buyQ:r.q,buyU:r.u});
+  }
+ }
+ lots.sort((x,y)=>x.date.localeCompare(y.date));
+ const latest=a=>{const l=lots.filter(x=>x.a===a);return l.length?l[l.length-1]:null};
+ const recipeAt=(p,date)=>[...p.recipes].sort((x,y)=>y.from.localeCompare(x.from)).find(r=>r.from<=date)||p.recipes[0];
+ const events=[];
+ for(const p of st.products){
+  const bs=st.builds.filter(b=>b.p===p.id),ss=st.sales.filter(s=>s.p===p.id);
+  if(p.mode!=='paid_order')bs.forEach(b=>events.push({type:'build',p,date:b.date,q:b.q,ref:'Byggt'}));
+  if(p.mode==='paid_order')ss.forEach(s=>events.push({type:'sale',p,date:s.date,q:s.q,ref:s.inv}));
+  if(p.mode==='both'){let sold=0,used=0;for(const s of [...ss].sort((x,y)=>x.date.localeCompare(y.date))){sold+=s.q;const built=bs.filter(b=>b.date<=s.date).reduce((t,b)=>t+b.q,0);const ex=Math.max(0,sold-built-used);if(ex>0){used+=ex;events.push({type:'sale',p,date:s.date,q:ex,ref:s.inv+' (utöver byggt)'})}}}
+ }
+ st.counts.forEach(c=>events.push({type:'count',date:c.date,a:c.a,qty:c.qty}));
+ events.sort((x,y)=>x.date.localeCompare(y.date)||(x.type==='count')-(y.type==='count'));
+ const shrink={};
+ for(const e of events){
+  if(e.type==='count'){const ls=lots.filter(l=>l.a===e.a&&l.date<=e.date);const have=ls.reduce((s,l)=>s+l.rem,0);let diff=have-e.qty;let val=0;for(const l of ls){if(diff<=0)break;const t=Math.min(l.rem,diff);l.rem-=t;diff-=t;val+=t*l.unit}shrink[e.a]=(shrink[e.a]||{q:0,v:0});shrink[e.a].q+=Math.max(0,have-e.qty);shrink[e.a].v+=val;continue}
+  const rc=recipeAt(e.p,e.date);let cost=0,est=false;
+  for(const [a,q,w] of rc.lines){
+   let need=e.q*q*(1+w/100);
+   for(const l of lots){if(need<=1e-9)break;if(l.a!==a||l.rem<=0||l.date>e.date)continue;const t=Math.min(l.rem,need);l.rem-=t;need-=t;cost+=t*l.unit}
+   if(need>1e-9){const lt=latest(a);cost+=need*(lt?lt.unit:0);est=true}
+  }
+  e.cost=cost;e.est=est;e.v=rc.v;
+ }
+ const prods=st.products.map(p=>{
+  const rc=recipeAt(p,'9999-12-31');let todayCost=0,miss=false;
+  const parts=rc.lines.map(([a,q,w])=>{const lt=latest(a);const c=lt?q*(1+w/100)*lt.unit:0;if(!lt)miss=true;todayCost+=c;return {a,q,w,c,lt}});
+  const pe=events.filter(e=>e.p===p&&e.type!=='count');const last=pe[pe.length-1];
+  const lastSale=st.sales.filter(s=>s.p===p.id).sort((x,y)=>y.date.localeCompare(x.date))[0];
+  const price=lastSale?lastSale.rev/lastSale.q:p.price;
+  return {p,rc,parts,todayCost,miss,last,lastUnit:last?last.cost/last.q:null,price,tb:price-todayCost,events:pe};
+ });
+ const changes=[];
+ const byA={};lots.forEach(l=>(byA[l.a]=byA[l.a]||[]).push(l));
+ for(const a in byA){
+  const ls=byA[a],n=ls[ls.length-1];const prev=[...ls].reverse().find(l=>l!==n&&l.s===n.s&&l.inv!==n.inv);if(!prev)continue;
+  const yr=ls.filter(l=>l.date>=shiftYear(n.date));const avg=yr.reduce((s,l)=>s+l.price*l.qty,0)/yr.reduce((s,l)=>s+l.qty,0);
+  let impact=0,pct=0;
+  for(const pr of prods){const line=pr.rc.lines.find(x=>x[0]===+a);if(!line)continue;const im=(n.price-prev.price)*line[1]*(1+line[2]/100);if(Math.abs(im)>Math.abs(impact)){impact=im;pct=pr.tb?im/pr.tb*100:0}}
+  if(Math.abs(n.price-prev.price)<1e-9)continue;
+  const ratio=Math.max(n.buyQ,prev.buyQ)/Math.min(n.buyQ,prev.buyQ);
+  changes.push({a:+a,n,prev,avg,chg:(n.price/prev.price-1)*100,impact,pct,alarm:Math.abs(impact)>=st.settings.kr||Math.abs(pct)>=st.settings.pct,size:ratio>3});
+ }
+ changes.sort((x,y)=>Math.abs(y.impact)-Math.abs(x.impact));
+ const stock=st.articles.filter(a=>a.stocked).map(a=>{const ls=lots.filter(l=>l.a===a.id);const q=ls.reduce((s,l)=>s+l.rem,0);const v=ls.reduce((s,l)=>s+l.rem*l.unit,0);const lt=ls[ls.length-1];return {a,q,v,lt,sh:shrink[a.id]}});
+ return {lots,unm,prods,changes,stock};
+}
+function shiftYear(d){return (+d.slice(0,4)-1)+d.slice(4)}
+
+function priceRows(list,compact){
+ if(!list.length)return '<p class="muted">Inga prisändringar ännu. Det behövs minst två köp av samma artikel från samma leverantör.</p>';
+ const flag=c=>(c.alarm?' <span class="tag t-red">Larm</span>':'')+(c.size?' <span class="tag t-grey">olika köpstorlek</span>':'');
+ if(compact)return `<table><thead><tr><th>Artikel</th><th class="n">Ändring</th><th class="n">Kr per produkt</th></tr></thead><tbody>${list.map(c=>`<tr><td><strong>${esc(art(c.a).name)}</strong><br><span class="small muted">${esc(SUP[c.n.s]||c.n.s)} · ${c.n.date}</span></td><td class="n nb">${c.chg>0?'+':''}${num(c.chg,1)} %</td><td class="n"><strong class="nb">${c.impact>0?'+':''}${kr(c.impact,2)}</strong>${flag(c)}</td></tr>`).join('')}</tbody></table><p style="margin-bottom:0"><a href="#priser">Alla prisändringar</a></p>`;
+ return `<table class="stack"><thead><tr><th>Artikel</th><th>Leverantör</th><th class="n">Förra á-pris</th><th class="n">Nytt á-pris</th><th class="n">Ändring</th><th class="n">Kr per produkt</th><th class="n">Andel av TB</th></tr></thead><tbody>${list.map(c=>{const u=art(c.a).unit;return `<tr><td><strong>${esc(art(c.a).name)}</strong></td><td>${esc(SUP[c.n.s]||c.n.s)}</td><td class="n"><span class="nb">${kr(c.prev.price,2)}/${u}</span><br><span class="small muted">${c.prev.date} · ${num(c.prev.buyQ)} ${esc(c.prev.buyU)} · ${c.prev.inv}</span></td><td class="n"><span class="nb">${kr(c.n.price,2)}/${u}</span><br><span class="small muted">${c.n.date} · ${num(c.n.buyQ)} ${esc(c.n.buyU)} · ${c.n.inv}</span></td><td class="n nb">${c.chg>0?'+':''}${num(c.chg,1)} %</td><td class="n"><strong class="nb">${c.impact>0?'+':''}${kr(c.impact,2)}</strong>${flag(c)}</td><td class="n nb">${num(c.pct,2)} %</td></tr>`}).join('')}</tbody></table>`;
+}
+
+function render(){
+ const R=compute();
+ $('lastSync').textContent='Senast synkad '+st.lastSync;
+ const groups={};R.unm.forEach(u=>{const k=u.inv.s+'|'+u.r.d;(groups[k]=groups[k]||{s:u.inv.s,d:u.r.d,rows:[]}).rows.push(u)});
+ const G=Object.values(groups);
+ $('unmCount').textContent=G.length||'';$('unmCount').style.display=G.length?'':'none';
+
+ // Start
+ const P=R.prods[0];
+ const diff=P.lastUnit!=null?P.todayCost-P.lastUnit:0;
+ $('heroBig').innerHTML=`<h2>${esc(P.p.name)} kostar <em>${kr(P.todayCost)}</em> i material om du bygger idag</h2>
+  <p style="margin:0;color:#cfc9bd">${P.lastUnit!=null?`Senaste bygget kostade ${kr(P.lastUnit)} per enhet. Prishöjningarna sedan dess gör nästa ${diff>=0?'dyrare':'billigare'} med ${kr(Math.abs(diff))}.`:'Inget byggt ännu.'}</p>
+  <div class="figs"><div><span>Pris exkl. moms</span><strong>${kr(P.price)}</strong></div><div><span>Täckningsbidrag</span><strong>${kr(P.tb)}</strong></div><div><span>TB-grad</span><strong>${num(P.tb/P.price*100,1)} %</strong></div></div>`;
+ const parts=[...P.parts].sort((x,y)=>y.c-x.c);const mx=parts[0]?parts[0].c:1;
+ $('barsTitle').textContent='Vart pengarna går i en '+P.p.name;
+ $('bars').innerHTML=parts.map(x=>`<div class="bar"><span>${esc(art(x.a).name)}</span><span><i style="width:${(x.c/mx*100).toFixed(1)}%"></i></span><span>${kr(x.c)}</span></div>`).join('');
+ $('topPrices').innerHTML=priceRows(R.changes.slice(0,3),true);
+ $('unmBig').textContent=G.length;
+ $('unmText').textContent=G.length?`${G.length} radtexter från leverantörsfakturorna saknar artikel. Deras kostnad räknas inte förrän de är kopplade.`:'Alla fakturarader är kopplade.';
+
+ // Koppla
+ const opts=st.articles.map(a=>`<option value="${a.id}">${esc(a.name)} (${esc(a.unit)})</option>`).join('');
+ const bySup={};G.forEach((g,i)=>{g.i=i;(bySup[g.s]=bySup[g.s]||[]).push(g)});
+ $('unmList').innerHTML=G.length?Object.entries(bySup).map(([s,gs])=>`<div class="grp"><h3>${esc(SUP[s]||s)}</h3>${gs.map(g=>{const r=g.rows[0].r;return `<div class="item"><div><strong>${esc(g.d)}</strong><br><span class="small muted">${g.rows.map(x=>`${x.inv.id} · ${x.inv.date} · ${num(x.r.q)} ${esc(x.r.u)} á ${kr(x.r.p,2)}`).join('<br>')}</span></div>
+  <form data-g="${g.i}"><label>Artikel<select name="a" id="sel-${g.i}"><option value="">Välj…</option>${opts}<option value="new">Ny artikel…</option><option value="none">Ej material</option></select></label>
+  <span class="nw" id="nw-${g.i}"><label>Namn<input name="name" id="nm-${g.i}" value="${esc(g.d)}"></label><label>Enhet<select name="unit" id="un-${g.i}"><option>st</option><option>m</option><option>m²</option><option>kg</option><option>ark</option></select></label></span>
+  <label>Faktor<input name="f" id="f-${g.i}" type="number" step="any" min="0" value="1" style="width:6em" title="Artikelenheter per ${esc(r.u)}"></label><button class="pri" type="submit">Spara</button></form></div>`}).join('')}</div>`).join(''):'<div class="panel"><p style="margin:0">Alla fakturarader är kopplade till artiklar.</p></div>';
+ document.querySelectorAll('#unmList form').forEach(f=>{
+  const g=G[+f.dataset.g];
+  f.a.addEventListener('change',()=>$('nw-'+g.i).classList.toggle('on',f.a.value==='new'));
+  f.addEventListener('submit',ev=>{ev.preventDefault();const v=f.a.value;if(!v){toast('Välj en artikel först.');return}
+   let a=null;
+   if(v==='new'){const name=f.name.value.trim();if(!name){toast('Ange ett namn.');return}a=Math.max(...st.articles.map(x=>x.id))+1;st.articles.push({id:a,name,unit:f.unit.value,stocked:1})}
+   else if(v!=='none')a=+v;
+   st.aliases.push({s:g.s,p:g.d,a,f:+f.f.value||1});save();render();toast(v==='none'?'Markerad som ej material.':'Kopplad. Framtida rader med samma text kopplas automatiskt.')});
+ });
+
+ // Priser
+ const al=R.changes.filter(c=>c.alarm).length;
+ $('priceLead').textContent=`Sorterat efter påverkan per produkt. ${al} av ${R.changes.length} ändringar passerar larmgränsen (${kr(st.settings.kr)} per produkt eller ${num(st.settings.pct,1)} % av täckningsbidraget).`;
+ $('priceTable').innerHTML=priceRows(R.changes);
+
+ // Produkter
+ $('prodList').innerHTML=R.prods.map(pr=>{const p=pr.p;return `<div><h2 style="font-size:32px;margin-bottom:14px">${esc(p.name)}</h2>
+  <div class="pfig"><div class="acc"><span>Om jag bygger idag</span><strong>${pr.miss?'≈ ':''}${kr(pr.todayCost)}</strong></div><div><span>Senaste bygge (FIFU)</span><strong>${pr.lastUnit==null?'–':(pr.last.est?'≈ ':'')+kr(pr.lastUnit)}</strong></div><div><span>Pris exkl. moms</span><strong>${kr(pr.price)}</strong></div><div><span>Täckningsbidrag</span><strong>${kr(pr.tb)}</strong></div></div>
+  <div class="cols"><div class="panel"><h3>Recept v${pr.rc.v} <span class="small muted" style="font-family:Inter">gäller från ${pr.rc.from}</span></h3>
+   <div class="scroll"><table><thead><tr><th>Artikel</th><th class="n">Antal</th><th class="n">Spill %</th><th class="n">Kostnad idag</th></tr></thead><tbody>${pr.parts.map((x,i)=>`<tr><td>${esc(art(x.a).name)}</td><td class="n"><input type="number" step="any" min="0" id="rq-${p.id}-${i}" value="${x.q}" aria-label="Antal ${esc(art(x.a).name)}"> ${esc(art(x.a).unit)}</td><td class="n"><input type="number" step="any" min="0" id="rw-${p.id}-${i}" value="${x.w}" aria-label="Spill ${esc(art(x.a).name)}"></td><td class="n">${x.lt?kr(x.c,2):'saknar pris'}</td></tr>`).join('')}</tbody></table></div>
+   <p style="margin-top:14px"><button data-save="${p.id}">Spara som ny version</button> <span class="small muted">Gamla byggen räknas med den version som gällde då.</span></p></div>
+  <div class="panel"><h3>Markera byggd</h3><form class="build" data-build="${p.id}"><label>Antal<input type="number" id="bq-${p.id}" min="1" step="1" value="1" style="width:6em"></label><label>Datum<input type="date" id="bd-${p.id}" value="${today()}"></label><button class="pri" type="submit">Markera byggd</button></form>
+   <h3>Förbrukning</h3><div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Händelse</th><th class="n">Antal</th><th class="n">Kostnad/st</th></tr></thead><tbody>${[...pr.events].reverse().map(e=>`<tr><td class="nb">${e.date}</td><td>${e.type==='build'?'Byggt':'Sålt '+esc(e.ref)} <span class="small muted">v${e.v}</span></td><td class="n">${e.q}</td><td class="n">${e.est?'≈ ':''}${kr(e.cost/e.q)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Inget förbrukat ännu.</td></tr>'}</tbody></table></div>
+   <p class="small muted">Försäljning: ${st.sales.filter(s=>s.p===p.id).map(s=>`${s.inv} ${s.q} st`).join(', ')||'ingen'}.</p></div></div></div>`}).join('');
+ document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>{const p=st.products.find(x=>x.id===+b.dataset.save);const cur=[...p.recipes].sort((x,y)=>y.from.localeCompare(x.from))[0];
+  const lines=cur.lines.map(([a],i)=>[a,+$('rq-'+p.id+'-'+i).value||0,+$('rw-'+p.id+'-'+i).value||0]);
+  if(JSON.stringify(lines)===JSON.stringify(cur.lines)){toast('Inget ändrat i receptet.');return}
+  const d=today();if(cur.from===d)cur.lines=lines;else p.recipes.push({v:cur.v+1,from:d,lines});save();render();toast('Receptet sparat som version '+(cur.from===d?cur.v:cur.v+1)+'.')}));
+ document.querySelectorAll('[data-build]').forEach(f=>f.addEventListener('submit',ev=>{ev.preventDefault();const id=+f.dataset.build;const q=parseInt($('bq-'+id).value,10);const d=$('bd-'+id).value;if(!(q>0)||!d){toast('Ange antal och datum.');return}
+  st.builds.push({p:id,q,date:d});save();render();toast(q+' st markerade som byggda '+d+'.')}));
+
+ // Lager
+ const tot=R.stock.reduce((s,x)=>s+x.v,0);
+ $('stockLead').innerHTML=`Lagervärde enligt FIFU: <strong>${kr(tot)}</strong>. Jämför med lagerkontot (14xx) i balansräkningen. Styckkoll bokför ingenting.`;
+ $('stockTable').innerHTML=`<table class="stack"><thead><tr><th>Artikel</th><th class="n">Kvar</th><th class="n">Värde</th><th class="n">Senaste á-pris inkl. frakt</th><th class="n">Senaste köp</th><th class="n">Svinn</th><th>Inventera</th></tr></thead><tbody>${R.stock.map(x=>`<tr><td>${esc(x.a.name)}</td><td class="n">${num(x.q)} ${esc(x.a.unit)}</td><td class="n">${kr(x.v)}</td><td class="n">${x.lt?kr(x.lt.unit,2):'–'}</td><td class="n">${x.lt?x.lt.date:'–'}</td><td class="n">${x.sh?num(x.sh.q)+' '+esc(x.a.unit)+' · '+kr(x.sh.v):''}</td><td><form data-cnt="${x.a.id}" style="display:flex;gap:6px"><input type="number" step="any" min="0" id="c-${x.a.id}" placeholder="räknat" aria-label="Inventerat antal ${esc(x.a.name)}" style="width:7em"><button type="submit">Spara</button></form></td></tr>`).join('')}</tbody></table>`;
+ document.querySelectorAll('[data-cnt]').forEach(f=>f.addEventListener('submit',ev=>{ev.preventDefault();const a=+f.dataset.cnt;const v=$('c-'+a).value;if(v===''){toast('Ange räknat antal.');return}
+  st.counts=st.counts.filter(c=>!(c.a===a&&c.date===today()));st.counts.push({a,date:today(),qty:+v});save();render();toast('Inventering sparad.')}));
+
+ // Inställningar
+ $('sKr').value=st.settings.kr;$('sPct').value=st.settings.pct;$('sMode').value=st.products[0].mode;
+}
+
+let tt;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+
+$('syncBtn').addEventListener('click',()=>{const b=$('syncBtn');b.disabled=true;b.textContent='Synkar…';
+ setTimeout(()=>{const n=st.pending.length;st.invoices.push(...st.pending);st.pending=[];const d=new Date();st.lastSync=today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');save();render();b.disabled=false;b.textContent='Synka';
+  toast(n?`${n} ny leverantörsfaktura hämtad. Kolla Prisändringar.`:'Inga nya fakturor.')},700)});
+$('sKr').addEventListener('change',e=>{st.settings.kr=+e.target.value||0;save();render()});
+$('sPct').addEventListener('change',e=>{st.settings.pct=+e.target.value||0;save();render()});
+$('sMode').addEventListener('change',e=>{st.products[0].mode=e.target.value;save();render();toast('Förbrukningen räknad om.')});
+$('resetBtn').addEventListener('click',()=>{st=JSON.parse(JSON.stringify(SEED));save();render();toast('Exempeldata återställd.')});
+
+const views=['start','koppla','priser','produkter','lager','installningar'];
+function route(){const h=location.hash.slice(1);const v=views.includes(h)?h:'start';views.forEach(x=>$('v-'+x).classList.toggle('on',x===v));document.querySelectorAll('#tabs a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+window.addEventListener('hashchange',route);
+render();route();
+}
+</script>
+</body>
+</html>

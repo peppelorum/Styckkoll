@@ -1,0 +1,70 @@
+@baseUrl = http://127.0.0.1:3000
+
+### Företag som nyckeln kan läsa
+GET {{baseUrl}}/api/companies
+
+### Leverantörsfakturor inklusive rader, de senaste 12 månaderna
+GET {{baseUrl}}/api/supplier-invoices
+
+### Säljartiklar från Accounted
+GET {{baseUrl}}/api/accounted-articles
+
+### Synka till den lokala databasen
+POST {{baseUrl}}/api/sync
+Content-Type: application/json
+
+{}
+
+### Rader som behöver kopplas
+GET {{baseUrl}}/api/unmatched
+
+### Produkter och receptutkast
+GET {{baseUrl}}/api/products
+
+### Inköp med fakturakälla och bokföringsstatus
+GET {{baseUrl}}/api/purchases
+
+### Produktkostnader och prisändringar
+GET {{baseUrl}}/api/reports
+
+### Byggen
+GET {{baseUrl}}/api/builds
+
+### Registrera ett bygge (ändra produkt-id och datum)
+POST {{baseUrl}}/api/builds
+Content-Type: application/json
+
+{
+  "productId": 1,
+  "quantity": 1,
+  "date": "2026-12-13",
+  "note": "Exempel"
+}
+
+### Hämta ett registrerat bygge
+GET {{baseUrl}}/api/builds/1
+
+### Inventera en lagerartikel
+PUT {{baseUrl}}/api/stock-counts
+Content-Type: application/json
+
+{
+  "articleId": 1,
+  "date": "2026-12-13",
+  "quantity": 10
+}
+
+### FIFU-lager och inventeringsdifferenser
+GET {{baseUrl}}/api/stock
+
+### Larmgränser
+GET {{baseUrl}}/api/settings
+
+### Spara larmgränser
+PUT {{baseUrl}}/api/settings
+Content-Type: application/json
+
+{
+  "alertKrPerProduct": 10,
+  "alertPctOfMargin": 1
+}

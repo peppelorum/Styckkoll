@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+Docs/key.txt
+**/bin/
+**/obj/
+*.db
+*.db-shm
+*.db-wal
